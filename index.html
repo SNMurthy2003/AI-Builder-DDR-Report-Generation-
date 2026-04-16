@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDR Report Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --primary: #1a2332;
+            --primary-light: #2a3a4e;
+            --accent: #c8a45e;
+            --accent-hover: #dbb96e;
+            --bg: #f5f3ef;
+            --card-bg: #ffffff;
+            --text: #2c2c2c;
+            --text-muted: #6b7280;
+            --border: #e5e1d8;
+            --severity-high: #dc2626;
+            --severity-high-bg: #fef2f2;
+            --severity-medium: #d97706;
+            --severity-medium-bg: #fffbeb;
+            --severity-low: #16a34a;
+            --severity-low-bg: #f0fdf4;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.04);
+            --shadow-lg: 0 4px 6px rgba(0,0,0,0.05), 0 10px 24px rgba(0,0,0,0.08);
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: var(--primary);
+            color: white;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(200,164,94,0.1) 0%, transparent 50%);
+        }
+        .header h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            position: relative;
+        }
+        .header p {
+            font-size: 0.95rem;
+            color: rgba(255,255,255,0.7);
+            margin-top: 0.5rem;
+            position: relative;
+        }
+        .header .accent-bar {
+            width: 60px;
+            height: 3px;
+            background: var(--accent);
+            margin: 1rem auto 0;
+            border-radius: 2px;
+            position: relative;
+        }
+
+        /* Container */
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 4rem;
+        }
+
+        /* Card */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+        .card-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .card-title .step-num {
+            background: var(--accent);
+            color: var(--primary);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        /* Form Elements */
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--primary);
+            margin-bottom: 0.4rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .input-group { margin-bottom: 1.25rem; }
+        .input-group:last-child { margin-bottom: 0; }
+
+        input[type="password"], input[type="text"] {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.9rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: #fafaf8;
+        }
+        input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(200,164,94,0.15);
+        }
+
+        /* File Upload */
+        .file-upload {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafaf8;
+            position: relative;
+        }
+        .file-upload:hover, .file-upload.dragover {
+            border-color: var(--accent);
+            background: rgba(200,164,94,0.04);
+        }
+        .file-upload.has-file {
+            border-color: var(--severity-low);
+            background: var(--severity-low-bg);
+        }
+        .file-upload input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-upload .upload-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.4rem;
+        }
+        .file-upload .upload-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .file-upload .file-name {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--severity-low);
+            font-weight: 500;
+            margin-top: 0.3rem;
+        }
+
+        /* Button */
+        .btn-generate {
+            width: 100%;
+            padding: 1rem 2rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.3px;
+        }
+        .btn-generate:hover:not(:disabled) {
+            background: var(--primary-light);
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-1px);
+        }
+        .btn-generate:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            background: var(--accent);
+            color: var(--primary);
+            border: none;
+            border-radius: 8px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-download:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        /* Progress */
+        .progress-container {
+            display: none;
+            margin-top: 1.5rem;
+        }
+        .progress-container.active { display: block; }
+        .progress-bar-track {
+            background: #eee;
+            border-radius: 20px;
+            height: 8px;
+            overflow: hidden;
+            margin-bottom: 0.75rem;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), #dbb96e);
+            border-radius: 20px;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        .progress-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .progress-step {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'DM Mono', monospace;
+        }
+        .progress-step.active { color: var(--accent); font-weight: 500; }
+        .progress-step.done { color: var(--severity-low); }
+        .progress-step .icon { width: 18px; text-align: center; }
+
+        /* Error */
+        .error-box {
+            display: none;
+            background: var(--severity-high-bg);
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin-top: 1rem;
+            color: var(--severity-high);
+            font-size: 0.9rem;
+        }
+        .error-box.active { display: block; }
+
+        /* Report */
+        #report-output { display: none; }
+        #report-output.active { display: block; }
+
+        .report-header {
+            text-align: center;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+        .report-header h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.75rem;
+            color: var(--primary);
+        }
+        .report-header .subtitle {
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+        }
+        .report-actions {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.25rem;
+            flex-wrap: wrap;
+        }
+
+        /* Report Sections */
+        .report-section {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            margin-bottom: 1rem;
+            overflow: hidden;
+        }
+        .section-header {
+            padding: 1.25rem 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            user-select: none;
+            transition: background 0.15s;
+        }
+        .section-header:hover { background: #fafaf8; }
+        .section-header h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .section-header .section-num {
+            background: var(--primary);
+            color: white;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+        }
+        .section-header .chevron {
+            transition: transform 0.2s;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+        }
+        .report-section.open .chevron { transform: rotate(180deg); }
+        .section-body {
+            display: none;
+            padding: 0 1.5rem 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+        .report-section.open .section-body { display: block; padding-top: 1.25rem; }
+
+        /* Severity Badges */
+        .severity-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .severity-high { background: var(--severity-high-bg); color: var(--severity-high); border: 1px solid #fecaca; }
+        .severity-medium { background: var(--severity-medium-bg); color: var(--severity-medium); border: 1px solid #fed7aa; }
+        .severity-low { background: var(--severity-low-bg); color: var(--severity-low); border: 1px solid #bbf7d0; }
+
+        /* Content Styles */
+        .area-block {
+            background: #fafaf8;
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin-bottom: 0.75rem;
+            border: 1px solid var(--border);
+        }
+        .area-block:last-child { margin-bottom: 0; }
+        .area-block h4 {
+            font-size: 1rem;
+            color: var(--primary);
+            margin-bottom: 0.6rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .area-block p, .area-block li {
+            font-size: 0.9rem;
+            color: var(--text);
+            line-height: 1.7;
+        }
+        .area-block ul {
+            padding-left: 1.25rem;
+            margin-top: 0.4rem;
+        }
+        .area-block li { margin-bottom: 0.3rem; }
+
+        .thermal-tag {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.8rem;
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            border: 1px solid #bfdbfe;
+        }
+
+        .field-label {
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+            margin-top: 0.8rem;
+        }
+        .field-label:first-child { margin-top: 0; }
+
+        .action-group { margin-bottom: 1rem; }
+        .action-group:last-child { margin-bottom: 0; }
+        .action-group h5 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .action-immediate h5 { color: var(--severity-high); }
+        .action-short h5 { color: var(--severity-medium); }
+        .action-long h5 { color: var(--severity-low); }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        .summary-item .value {
+            font-size: 0.95rem;
+        }
+
+        .not-available {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* Print styles */
+        @media print {
+            body { background: white; }
+            .header, .card, .btn-generate, .btn-download, .progress-container, .report-actions { display: none !important; }
+            .report-section { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+            .section-body { display: block !important; padding-top: 1rem !important; border-top: 1px solid #ddd !important; }
+            .chevron { display: none !important; }
+        }
+
+        @media (max-width: 640px) {
+            .header h1 { font-size: 1.5rem; }
+            .container { padding: 1rem; }
+            .card { padding: 1.25rem; }
+            .summary-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Detailed Diagnostic Report</h1>
+    <p>AI-Powered Property Inspection Analysis</p>
+    <div class="accent-bar"></div>
+</div>
+
+<div class="container">
+
+    <!-- Step 1: API Key -->
+    <div class="card">
+        <div class="card-title"><span class="step-num">1</span> API Configuration</div>
+        <div class="input-group">
+            <label for="api-key">Groq API Key (Free)</label>
+            <input type="password" id="api-key" placeholder="gsk_..." autocomplete="off">
+            <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.3rem; display: block;">Get your free key at <a href="https://console.groq.com/keys" target="_blank" style="color: var(--accent);">console.groq.com/keys</a></small>
+        </div>
+    </div>
+
+    <!-- Step 2: Upload Documents -->
+    <div class="card">
+        <div class="card-title"><span class="step-num">2</span> Upload Documents</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="input-group">
+                <label>Inspection Report (PDF)</label>
+                <div class="file-upload" id="drop-inspection">
+                    <input type="file" id="file-inspection" accept="application/pdf">
+                    <div class="upload-icon">&#128203;</div>
+                    <div class="upload-text">Click or drag to upload</div>
+                    <div class="file-name" id="name-inspection"></div>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>Thermal Report (PDF)</label>
+                <div class="file-upload" id="drop-thermal">
+                    <input type="file" id="file-thermal" accept="application/pdf">
+                    <div class="upload-icon">&#127777;&#65039;</div>
+                    <div class="upload-text">Click or drag to upload</div>
+                    <div class="file-name" id="name-thermal"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 3: Generate -->
+    <div class="card">
+        <div class="card-title"><span class="step-num">3</span> Generate Report</div>
+        <button class="btn-generate" id="btn-generate" onclick="generateReport()">Generate DDR Report</button>
+
+        <div class="progress-container" id="progress">
+            <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-steps">
+                <div class="progress-step" id="step-read"><span class="icon">&#9711;</span> Reading PDF documents...</div>
+                <div class="progress-step" id="step-send"><span class="icon">&#9711;</span> Sending to Groq AI...</div>
+                <div class="progress-step" id="step-analyze"><span class="icon">&#9711;</span> Analyzing and merging data...</div>
+                <div class="progress-step" id="step-render"><span class="icon">&#9711;</span> Rendering DDR report...</div>
+            </div>
+        </div>
+
+        <div class="error-box" id="error-box"></div>
+    </div>
+
+    <!-- Report Output -->
+    <div id="report-output">
+        <div class="report-header">
+            <h2>DDR Report</h2>
+            <div class="subtitle" id="report-subtitle"></div>
+            <div class="report-actions">
+                <button class="btn-download" onclick="downloadReport()">&#128196; Download as PDF</button>
+                <button class="btn-download" onclick="generateReport()" style="background: var(--primary); color: white;">&#8635; Regenerate</button>
+            </div>
+        </div>
+        <div id="report-sections"></div>
+    </div>
+
+</div>
+
+<script>
+    // ─── PDF.js Setup ───
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // ─── File Upload Handling ───
+    let inspectionFile = null;
+    let thermalFile = null;
+
+    async function extractTextFromPDF(file) {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            const pageText = content.items.map(item => item.str).join(' ');
+            fullText += `\n--- Page ${i} ---\n${pageText}`;
+        }
+        return fullText;
+    }
+
+    function setupFileUpload(inputId, dropId, nameId, onLoad) {
+        const input = document.getElementById(inputId);
+        const drop = document.getElementById(dropId);
+        const nameEl = document.getElementById(nameId);
+
+        input.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleFile(file, drop, nameEl, onLoad);
+        });
+
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('dragover'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+        drop.addEventListener('drop', (e) => {
+            e.preventDefault();
+            drop.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === 'application/pdf') {
+                handleFile(file, drop, nameEl, onLoad);
+            }
+        });
+    }
+
+    function handleFile(file, dropEl, nameEl, onLoad) {
+        nameEl.textContent = file.name;
+        dropEl.classList.add('has-file');
+        onLoad(file);
+    }
+
+    setupFileUpload('file-inspection', 'drop-inspection', 'name-inspection', (f) => { inspectionFile = f; });
+    setupFileUpload('file-thermal', 'drop-thermal', 'name-thermal', (f) => { thermalFile = f; });
+
+    // ─── Progress Helpers ───
+    function setProgress(pct) {
+        document.getElementById('progress-fill').style.width = pct + '%';
+    }
+    function setStep(stepId, state) {
+        const el = document.getElementById(stepId);
+        el.className = 'progress-step ' + state;
+        const icon = el.querySelector('.icon');
+        if (state === 'active') icon.textContent = '\u25CB';
+        else if (state === 'done') icon.textContent = '\u2713';
+    }
+    function showError(msg) {
+        const box = document.getElementById('error-box');
+        box.textContent = msg;
+        box.classList.add('active');
+    }
+    function hideError() {
+        document.getElementById('error-box').classList.remove('active');
+    }
+
+    // ─── AI Helper: call Groq with retry logic ───
+    const GROQ_MODEL = 'llama-3.1-8b-instant';
+    const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+    async function callGroq(apiKey, systemMsg, userMsg, retries = 2) {
+        for (let attempt = 0; attempt <= retries; attempt++) {
+            const res = await fetch(GROQ_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify({
+                    model: GROQ_MODEL,
+                    max_tokens: 1024,
+                    temperature: 0.3,
+                    response_format: { type: 'json_object' },
+                    messages: [
+                        { role: 'system', content: systemMsg },
+                        { role: 'user', content: userMsg }
+                    ]
+                })
+            });
+
+            if (res.status === 429 && attempt < retries) {
+                // Rate limited — wait 25 seconds then retry
+                await delay(25000);
+                continue;
+            }
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                if (attempt < retries && res.status >= 500) {
+                    await delay(10000);
+                    continue;
+                }
+                throw new Error(err.error?.message || `API error: ${res.status}`);
+            }
+
+            const data = await res.json();
+            return JSON.parse(data.choices[0].message.content);
+        }
+    }
+
+    // ─── Generate Report ───
+    async function generateReport() {
+        hideError();
+        const apiKey = document.getElementById('api-key').value.trim();
+        if (!apiKey) return showError('Please enter your Groq API key.');
+        if (!inspectionFile) return showError('Please upload the Inspection Report PDF.');
+        if (!thermalFile) return showError('Please upload the Thermal Report PDF.');
+
+        const btn = document.getElementById('btn-generate');
+        const progress = document.getElementById('progress');
+        btn.disabled = true;
+        progress.classList.add('active');
+        document.getElementById('report-output').classList.remove('active');
+
+        try {
+            // Step 1: Read & Extract text from PDFs
+            setStep('step-read', 'active'); setProgress(10);
+            const inspectionText = await extractTextFromPDF(inspectionFile);
+            const thermalText = await extractTextFromPDF(thermalFile);
+            setStep('step-read', 'done'); setProgress(20);
+
+            // Step 2: Send 3 small requests to Groq (budget: ~2K tokens each)
+            setStep('step-send', 'active'); setProgress(25);
+
+            // Trim docs to ~2000 chars each (~500 tokens) to keep total ~2K tokens/request
+            const insp = inspectionText.substring(0, 2000);
+            const therm = thermalText.substring(0, 2000);
+
+            // Request 1: Property summary + area observations (~2K tokens total)
+            const r1 = await callGroq(apiKey,
+                'Building diagnostics expert. Extract from text only. "Not Available" if missing. JSON only. Be very concise.',
+                `INSPECTION:\n${insp}\n\nTHERMAL:\n${therm}\n\nReturn JSON: {"property_summary":{"property_address":"","inspection_date":"","inspector_name":"","report_reference":"","property_type":"","overall_condition":"","total_issues_found":"","key_concerns":[]},"area_observations":[{"area_name":"","inspection_findings":[],"thermal_findings":[],"thermal_readings":"","images_referenced":""}]}`
+            );
+            setProgress(35);
+
+            // 25 sec delay — respect rate limits
+            await delay(25000);
+
+            // Request 2: Root causes + severity (~2K tokens total)
+            const r2 = await callGroq(apiKey,
+                'Building diagnostics expert. Analyze data. JSON only. Be very concise.',
+                `INSPECTION:\n${insp}\n\nTHERMAL:\n${therm}\n\nReturn JSON: {"root_causes":[{"area_name":"","probable_cause":"","supporting_evidence":""}],"severity_assessment":[{"area_name":"","severity":"High or Medium or Low","reasoning":""}]}`
+            );
+            setProgress(55);
+
+            await delay(25000);
+
+            // Request 3: Recommendations + notes (~2K tokens total)
+            const r3 = await callGroq(apiKey,
+                'Building diagnostics expert. Recommend actions. JSON only. Be very concise.',
+                `INSPECTION:\n${insp}\n\nTHERMAL:\n${therm}\n\nReturn JSON: {"recommended_actions":{"immediate":[],"short_term":[],"long_term":[]},"additional_notes":[],"missing_info":[]}`
+            );
+            setProgress(75);
+
+            setStep('step-send', 'done');
+
+            // Step 3: Merge all responses
+            setStep('step-analyze', 'active'); setProgress(80);
+            const report = {
+                property_summary: r1.property_summary || {},
+                area_observations: r1.area_observations || [],
+                root_causes: r2.root_causes || [],
+                severity_assessment: r2.severity_assessment || [],
+                recommended_actions: r3.recommended_actions || {},
+                additional_notes: r3.additional_notes || [],
+                missing_info: r3.missing_info || []
+            };
+
+            setStep('step-analyze', 'done'); setProgress(85);
+
+            // Step 4: Render
+            setStep('step-render', 'active'); setProgress(90);
+            await delay(200);
+            renderReport(report);
+            setStep('step-render', 'done'); setProgress(100);
+
+        } catch (err) {
+            showError(err.message || 'An unexpected error occurred.');
+        } finally {
+            btn.disabled = false;
+            setTimeout(() => { progress.classList.remove('active'); }, 1500);
+        }
+    }
+
+    function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    // ─── Render Report ───
+    function renderReport(r) {
+        const output = document.getElementById('report-output');
+        const sections = document.getElementById('report-sections');
+        const subtitle = document.getElementById('report-subtitle');
+
+        const ps = r.property_summary || {};
+        subtitle.textContent = [ps.property_address, ps.inspection_date].filter(Boolean).join(' | ');
+
+        sections.innerHTML = '';
+
+        // Section 1: Property Issue Summary
+        sections.innerHTML += buildSection(1, 'Property Issue Summary', () => {
+            let html = '<div class="summary-grid">';
+            const fields = [
+                ['Property Address', ps.property_address],
+                ['Inspection Date', ps.inspection_date],
+                ['Inspector', ps.inspector_name],
+                ['Report Ref.', ps.report_reference],
+                ['Property Type', ps.property_type],
+                ['Overall Condition', ps.overall_condition],
+                ['Total Issues', ps.total_issues_found]
+            ];
+            fields.forEach(([label, val]) => {
+                html += `<div class="summary-item"><div class="field-label">${label}</div><div class="value">${na(val)}</div></div>`;
+            });
+            html += '</div>';
+            if (ps.key_concerns && ps.key_concerns.length) {
+                html += '<div class="field-label" style="margin-top:1rem;">Key Concerns</div><ul>';
+                ps.key_concerns.forEach(c => { html += `<li>${esc(c)}</li>`; });
+                html += '</ul>';
+            }
+            return html;
+        }, true);
+
+        // Section 2: Area-wise Observations
+        sections.innerHTML += buildSection(2, 'Area-wise Observations', () => {
+            const areas = r.area_observations || [];
+            if (!areas.length) return '<p class="not-available">No area observations available.</p>';
+            return areas.map(a => {
+                let h = `<div class="area-block"><h4>${esc(a.area_name || 'Unknown Area')}`;
+                if (a.thermal_readings && a.thermal_readings !== 'Not Available') {
+                    h += ` <span class="thermal-tag">${esc(a.thermal_readings)}</span>`;
+                }
+                h += '</h4>';
+                if (a.inspection_findings?.length) {
+                    h += '<div class="field-label">Inspection Findings</div><ul>';
+                    a.inspection_findings.forEach(f => { h += `<li>${esc(f)}</li>`; });
+                    h += '</ul>';
+                }
+                if (a.thermal_findings?.length) {
+                    h += '<div class="field-label">Thermal Findings</div><ul>';
+                    a.thermal_findings.forEach(f => { h += `<li>${esc(f)}</li>`; });
+                    h += '</ul>';
+                }
+                if (a.images_referenced && a.images_referenced !== 'Not Available') {
+                    h += `<div class="field-label">Images Referenced</div><p>${esc(a.images_referenced)}</p>`;
+                }
+                h += '</div>';
+                return h;
+            }).join('');
+        });
+
+        // Section 3: Probable Root Cause
+        sections.innerHTML += buildSection(3, 'Probable Root Cause', () => {
+            const causes = r.root_causes || [];
+            if (!causes.length) return '<p class="not-available">No root cause analysis available.</p>';
+            return causes.map(c => `
+                <div class="area-block">
+                    <h4>${esc(c.area_name || 'General')}</h4>
+                    <div class="field-label">Probable Cause</div>
+                    <p>${esc(c.probable_cause)}</p>
+                    <div class="field-label">Supporting Evidence</div>
+                    <p>${esc(c.supporting_evidence)}</p>
+                </div>
+            `).join('');
+        });
+
+        // Section 4: Severity Assessment
+        sections.innerHTML += buildSection(4, 'Severity Assessment', () => {
+            const items = r.severity_assessment || [];
+            if (!items.length) return '<p class="not-available">No severity data available.</p>';
+            return items.map(s => {
+                const sev = (s.severity || '').toLowerCase();
+                const cls = sev.includes('high') ? 'severity-high' : sev.includes('medium') ? 'severity-medium' : 'severity-low';
+                return `
+                    <div class="area-block">
+                        <h4>${esc(s.area_name)} <span class="severity-badge ${cls}">${esc(s.severity)}</span></h4>
+                        <p>${esc(s.reasoning)}</p>
+                    </div>`;
+            }).join('');
+        });
+
+        // Section 5: Recommended Actions
+        sections.innerHTML += buildSection(5, 'Recommended Actions', () => {
+            const ra = r.recommended_actions || {};
+            let html = '';
+            if (ra.immediate?.length) {
+                html += '<div class="action-group action-immediate"><h5>Immediate Actions</h5><ul>';
+                ra.immediate.forEach(a => { html += `<li>${esc(a)}</li>`; });
+                html += '</ul></div>';
+            }
+            if (ra.short_term?.length) {
+                html += '<div class="action-group action-short"><h5>Short-Term Actions</h5><ul>';
+                ra.short_term.forEach(a => { html += `<li>${esc(a)}</li>`; });
+                html += '</ul></div>';
+            }
+            if (ra.long_term?.length) {
+                html += '<div class="action-group action-long"><h5>Long-Term Actions</h5><ul>';
+                ra.long_term.forEach(a => { html += `<li>${esc(a)}</li>`; });
+                html += '</ul></div>';
+            }
+            return html || '<p class="not-available">No recommendations available.</p>';
+        });
+
+        // Section 6: Additional Notes
+        sections.innerHTML += buildSection(6, 'Additional Notes', () => {
+            const notes = r.additional_notes || [];
+            if (!notes.length) return '<p class="not-available">No additional notes.</p>';
+            return '<ul>' + notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
+        });
+
+        // Section 7: Missing or Unclear Info
+        sections.innerHTML += buildSection(7, 'Missing or Unclear Information', () => {
+            const items = r.missing_info || [];
+            if (!items.length) return '<p class="not-available">All information was available.</p>';
+            return '<ul>' + items.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>';
+        });
+
+        output.classList.add('active');
+        output.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        // Open all sections by default
+        document.querySelectorAll('.report-section').forEach(s => s.classList.add('open'));
+    }
+
+    function buildSection(num, title, contentFn, openByDefault = false) {
+        return `
+            <div class="report-section${openByDefault ? ' open' : ''}">
+                <div class="section-header" onclick="this.parentElement.classList.toggle('open')">
+                    <h3><span class="section-num">${num}</span> ${title}</h3>
+                    <span class="chevron">&#9660;</span>
+                </div>
+                <div class="section-body">${contentFn()}</div>
+            </div>`;
+    }
+
+    function esc(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = String(str);
+        return div.innerHTML;
+    }
+
+    function na(val) {
+        if (!val || val === 'Not Available') return '<span class="not-available">Not Available</span>';
+        return esc(val);
+    }
+
+    // ─── Download as PDF ───
+    function downloadReport() {
+        const reportHTML = document.getElementById('report-sections').innerHTML;
+        const subtitle = document.getElementById('report-subtitle').textContent;
+        const win = window.open('', '_blank');
+        win.document.write(`<!DOCTYPE html>
+<html><head>
+<meta charset="UTF-8">
+<title>DDR Report${subtitle ? ' - ' + subtitle : ''}</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; color: #2c2c2c; line-height: 1.6; padding: 2rem; max-width: 900px; margin: 0 auto; }
+h2 { font-family: 'Playfair Display', serif; text-align: center; font-size: 1.6rem; margin-bottom: 0.3rem; color: #1a2332; }
+.subtitle { text-align: center; color: #6b7280; margin-bottom: 2rem; font-size: 0.95rem; }
+.report-section { border: 1px solid #e5e1d8; border-radius: 10px; margin-bottom: 1rem; overflow: hidden; break-inside: avoid; }
+.section-header { padding: 1rem 1.25rem; background: #fafaf8; }
+.section-header h3 { font-family: 'Playfair Display', serif; font-size: 1.05rem; color: #1a2332; display: flex; align-items: center; gap: 0.5rem; }
+.section-num { background: #1a2332; color: white; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 0.7rem; }
+.chevron { display: none; }
+.section-body { padding: 1rem 1.25rem; border-top: 1px solid #e5e1d8; }
+.area-block { background: #fafaf8; border-radius: 8px; padding: 1rem; margin-bottom: 0.6rem; border: 1px solid #e5e1d8; }
+.area-block:last-child { margin-bottom: 0; }
+.area-block h4 { font-size: 0.95rem; color: #1a2332; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
+.area-block p, .area-block li { font-size: 0.88rem; line-height: 1.7; }
+.area-block ul { padding-left: 1.2rem; margin-top: 0.3rem; }
+.area-block li { margin-bottom: 0.2rem; }
+.field-label { font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6b7280; margin-bottom: 0.2rem; margin-top: 0.6rem; }
+.field-label:first-child { margin-top: 0; }
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.summary-item .value { font-size: 0.9rem; }
+.severity-badge { display: inline-flex; padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.severity-high { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.severity-medium { background: #fffbeb; color: #d97706; border: 1px solid #fed7aa; }
+.severity-low { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+.thermal-tag { font-family: 'DM Mono', monospace; font-size: 0.75rem; background: #eff6ff; color: #1d4ed8; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid #bfdbfe; }
+.action-group { margin-bottom: 0.8rem; }
+.action-group:last-child { margin-bottom: 0; }
+.action-group h5 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.4rem; padding-bottom: 0.2rem; border-bottom: 1px solid #e5e1d8; }
+.action-immediate h5 { color: #dc2626; }
+.action-short h5 { color: #d97706; }
+.action-long h5 { color: #16a34a; }
+.not-available { color: #6b7280; font-style: italic; }
+.print-btn { display: block; margin: 0 auto 2rem; padding: 0.75rem 2rem; background: #1a2332; color: white; border: none; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.print-btn:hover { background: #2a3a4e; }
+@media print { .print-btn { display: none !important; } }
+</style>
+</head><body>
+<h2>Detailed Diagnostic Report</h2>
+<div class="subtitle">${subtitle || 'Property Inspection Analysis'}</div>
+<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+${reportHTML}
+</body></html>`);
+        win.document.close();
+    }
+</script>
+
+</body>
+</html>
